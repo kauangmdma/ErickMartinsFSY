@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rifa - Erick Martins</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8fafc; margin: 0; padding: 0; color: #333; }
+    header { background: linear-gradient(90deg, #2c7a7b, #38b2ac); color: white; padding: 25px; font-size: 28px; font-weight: bold; text-align: center; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    .container { max-width: 1000px; margin: 20px auto; padding: 15px; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    h2 { color: #2c7a7b; margin-bottom: 10px; }
+    .highlight { font-size: 22px; font-weight: bold; color: #e53e3e; margin: 10px 0; }
+    .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 15px; }
+    .num { padding: 12px; background: #edf2f7; border: 1px solid #cbd5e0; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; text-align:center }
+    .num:hover { background: #c6f6d5; }
+    .num.sold { background: #e53e3e; color: white; cursor: not-allowed; }
+    .num.pending { background: #faf089; color: #744210; }
+    .num.selected { background: #38b2ac; color: white; }
+    input { padding: 10px; margin: 8px 0; width: 90%; border: 1px solid #cbd5e0; border-radius: 6px; }
+    .btn { margin: 6px; padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+    .btn-primary { background: #38b2ac; color: white; }
+    .btn-primary:hover { background: #2c7a7b; }
+    .btn-ghost { background: #e2e8f0; color: #2d3748; }
+    .btn-ghost:hover { background: #cbd5e0; }
+    .admin-box { margin-top: 15px; }
+    footer { margin-top: 40px; padding: 15px; text-align: center; font-size: 14px; color: #555; }
+    .small { font-size: 13px; color: #555; }
+    .pix-footer { background:#fff; padding:16px; border-radius:10px; border:1px solid #e6edf0; display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:1000px; margin:20px auto; box-shadow:0 6px 18px rgba(15,23,42,0.04);}
+    .pix-info { text-align:left }
+  </style>
+</head>
+<body>
+<header>🎉 Rifa - Erick Martins 🎉</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>🏆 Prêmio da Rifa</h2>
+    <p class="highlight">R$ 250,00</p>
+    <p>Compre já sua chance de ganhar este super prêmio! Cada número custa apenas <b>R$ 5,00</b>.</p>
+  </div>
+
+  <div class="card">
+    <h2>🔢 Escolha seus números</h2>
+    <div id="grid" class="grid" aria-label="Grade de números"></div>
+    <div id="details" class="small"></div>
+    <input id="buyerName" placeholder="Seu nome"><br>
+    <input id="buyerContact" placeholder="Seu WhatsApp"><br>
+    <input id="buyerEmail" placeholder="Seu Gmail"><br>
+    <button class="btn btn-primary" onclick="confirmPurchase()">Reservar Números</button>
+    <button class="btn btn-ghost" onclick="randomNumber()">Número Aleatório</button>
+    <button class="btn btn-ghost" onclick="clearSelection()">Limpar Seleção</button>
+  </div>
+
+  <div class="card">
+    <h2>⚙️ Administração</h2>
+    <span id="currentModeLabel">Modo: Comprador</span> |
+    <button class="btn btn-ghost" onclick="showAdminLogin()">Entrar como Admin</button>
+
+    <div id="adminLogin" class="admin-box hidden">
+      <h3>Login Admin</h3>
+      <input id="adminPassword" type="password" placeholder="Senha">
+      <br>
+      <button class="btn btn-primary" onclick="tryAdminLogin()">Entrar</button>
+      <button class="btn btn-ghost" onclick="closeAdminLogin()">Fechar</button>
+    </div>
+
+    <div id="adminArea" class="admin-box hidden">
+      <h3>Área do Administrador</h3>
+      <button class="btn btn-primary" onclick="showPending()">Ver Pendentes</button>
+      <button class="btn btn-ghost" onclick="exportSales()">Exportar Vendas</button>
+      <button class="btn btn-ghost" onclick="logoutAdmin()">Sair</button>
+      <div id="pendingArea"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- PIX moved to bottom for trust -->
+<div class="pix-footer" role="region" aria-label="Informações de pagamento">
+  <div class="pix-info">
+    <h3>💳 Pagamento via Pix</h3>
+    <p class="small">Chave Pix (CPF): <b>15544861900</b></p>
+    <p class="small">Após o pagamento, envie o comprovante para o WhatsApp:</p>
+    <p><a class="small" href="https://wa.me/5545999219706" target="_blank">📲 45 99921-9706</a></p>
+  </div>
+  <div style="text-align:right">
+    <p class="small">Valor por número</p>
+    <p class="highlight">R$ 5,00</p>
+    <p class="small">Prêmio</p>
+    <p class="highlight">R$ 250,00</p>
+  </div>
+</div>
+
+<footer>© 2025 Rifa Erick Martins - Todos os direitos reservados.</footer>
+
+<script>
+const ADMIN_PASSWORD = "kauan2025";
+const PRICE = 5;
+const PRIZE = 250;
+const STORAGE_KEY = "rifa-erick-v5";
+
+let selected = [];
+let soldMap = {};
+let isAdmin = false;
+
+const grid = document.getElementById("grid");
+const detailsBox = document.getElementById("details");
+const adminArea = document.getElementById("adminArea");
+const adminLogin = document.getElementById("adminLogin");
+const currentModeLabel = document.getElementById("currentModeLabel");
+const pendingArea = document.getElementById("pendingArea");
+
+const NUMBERS = Array.from({length:100}, (_,i)=> i+1);
+
+/* carregar dados salvos */
+try {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) soldMap = JSON.parse(raw);
+} catch(e) { soldMap = {}; }
+
+function renderGrid() {
+  grid.innerHTML = "";
+  NUMBERS.forEach(num => {
+    const info = soldMap[num];
+    const div = document.createElement("div");
+    div.className = "num";
+    div.setAttribute('data-num', num);
+    div.textContent = num;
+
+    if (info) {
+      if (info.status === "sold") {
+        div.classList.add("sold");
+        div.textContent = num + " - " + info.name;
+      } else if (info.status === "pending") {
+        div.classList.add("pending");
+        div.textContent = num + " (pendente)";
+      }
+    }
+
+    if (!info) {
+      div.onclick = () => toggleSelect(num, div);
+    }
+
+    grid.appendChild(div);
+  });
+}
+renderGrid();
+
+function toggleSelect(num, div) {
+  if (selected.includes(num)) {
+    selected = selected.filter(n => n !== num);
+    div.classList.remove("selected");
+  } else {
+    selected.push(num);
+    div.classList.add("selected");
+  }
+  showDetails();
+}
+
+function clearSelection() {
+  selected = [];
+  renderGrid();
+  detailsBox.style.display = "none";
+}
+
+function randomNumber() {
+  const available = NUMBERS.filter(n => !soldMap[n]);
+  if (available.length === 0) {
+    alert("Todos os números já foram comprados!");
+    return;
+  }
+  const rand = available[Math.floor(Math.random() * available.length)];
+  selected = [rand];
+  renderGrid();
+  document.querySelectorAll(".num").forEach(div => {
+    if (parseInt(div.getAttribute('data-num')) === rand) div.classList.add("selected");
+  });
+  showDetails();
+}
+
+function showDetails() {
+  if (selected.length === 0) {
+    detailsBox.style.display = "none";
+    return;
+  }
+  const total = selected.length * PRICE;
+  detailsBox.innerHTML = `<div class="small">Você selecionou ${selected.length} número(s).<br>Total: R$${total},00<br>Prêmio: R$${PRIZE},00</div>`;
+  detailsBox.style.display = "block";
+}
+
+function confirmPurchase() {
+  const name = document.getElementById("buyerName").value.trim();
+  const contact = document.getElementById("buyerContact").value.trim();
+  const email = document.getElementById("buyerEmail").value.trim();
+  if (!name || !contact || !email || selected.length === 0) {
+    alert("Preencha seu nome, WhatsApp, Gmail e escolha ao menos 1 número.");
+    return;
+  }
+  const now = new Date().toLocaleString();
+  selected.forEach(num => {
+    soldMap[num] = {status:"pending", name, contact, email, time: now};
+  });
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(soldMap));
+  alert("Números reservados! Envie o comprovante no WhatsApp informado.");
+  selected = [];
+  renderGrid();
+}
+
+function showAdminLogin() {
+  adminLogin.classList.remove("hidden");
+}
+function closeAdminLogin() {
+  adminLogin.classList.add("hidden");
+}
+function tryAdminLogin() {
+  const pass = document.getElementById("adminPassword").value;
+  if (pass === ADMIN_PASSWORD) {
+    isAdmin = true;
+    adminArea.classList.remove("hidden");
+    currentModeLabel.textContent = "Modo: Admin";
+    closeAdminLogin();
+  } else {
+    alert("Senha incorreta!");
+  }
+}
+function logoutAdmin() {
+  isAdmin = false;
+  adminArea.classList.add("hidden");
+  currentModeLabel.textContent = "Modo: Comprador";
+}
+
+function showPending() {
+  pendingArea.innerHTML = "";
+  Object.entries(soldMap).forEach(([num, info]) => {
+    if (info.status === "pending") {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `<b>Número ${num}</b> reservado por <b>${info.name}</b><br>
+                       📱 Contato: ${info.contact}<br>
+                       📧 Gmail: ${info.email}<br>
+                       🕒 ${info.time}`;
+      const btnApprove = document.createElement("button");
+      btnApprove.textContent = "Aprovar";
+      btnApprove.className = "btn btn-primary";
+      btnApprove.onclick = () => {
+        soldMap[num].status = "sold";
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(soldMap));
+        renderGrid();
+        showPending();
+      };
+      const btnReject = document.createElement("button");
+      btnReject.textContent = "Rejeitar";
+      btnReject.className = "btn btn-ghost";
+      btnReject.onclick = () => {
+        delete soldMap[num];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(soldMap));
+        renderGrid();
+        showPending();
+      };
+      card.appendChild(document.createElement("br"));
+      card.appendChild(btnApprove);
+      card.appendChild(btnReject);
+      pendingArea.appendChild(card);
+    }
+  });
+}
+
+function exportSales() {
+  let csv = "Numero,Status,Nome,Contato,Gmail,Data\n";
+  Object.entries(soldMap).forEach(([num,info]) => {
+    csv += `${num},${info.status},${info.name},${info.contact},${info.email},${info.time}\n`;
+  });
+  const blob = new Blob([csv], {type:"text/csv"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "rifa-erick-v5-vendas.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+
+</body>
+</html>
